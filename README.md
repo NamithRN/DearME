@@ -1,106 +1,189 @@
-# DearME — Everything about you. One private space.
+<div align="center">
 
-DearME is a local-first personal hub: an encrypted vault, identity card, projects, GitHub repositories, Markdown notes, bookmarks and a productivity suite, all stored **only on your device**.
+![DearME: Everything about you. One private space. An animated illustration of a personal workspace.](docs/dearme-banner.gif)
 
-Created by **Namith R.N.** · [Portfolio](https://namithrn.vercel.app) · [GitHub](https://github.com/NamithRN)
+[View a still version of the banner](docs/dearme-banner.png)
 
-## Features
+**Your notes, projects, passwords, and plans — together in a space that lives in your browser.**
 
-| Module | What it does |
+[Explore the features](#meet-your-space) · [Get started](#get-started) · [Protect your data](#your-data--your-responsibility) · [Deploy](#deploy-your-own)
+
+</div>
+
+---
+
+## A little less scattered. A little more you.
+
+DearME is a **local-first personal digital hub**. Think of it as a private desk for the pieces of your digital life: credentials, notes, projects, bookmarks, and to-dos. You don't need to create an account or run a backend server.
+
+**Local-first** means your data is saved in your browser on the device you're using, rather than automatically synced to a cloud account. The GitHub feature is an exception to offline use: it contacts GitHub to fetch profile and repository information.
+
+> [!IMPORTANT]
+> Your browser storage is your copy of the data. Clearing it, changing browsers or devices, or losing your device can mean losing your data. **Export encrypted backups regularly and keep your master password safe.**
+
+## Meet your space
+
+| Space | What you can do |
 | --- | --- |
-| Dashboard | Greeting, overview numbers, security status (real checks), recently accessed items, 7-day productivity chart, quick actions, show/hide widgets |
-| My Identity | Name, date of birth, location, bio, emails, phones, social links, custom fields (validated) |
-| Secure Vault | Credentials with search, categories, favorites, strength meter, reuse detection, password generator (CSPRNG), reveal with auto-hide, copy with automatic clipboard clearing |
-| Projects | Status, tech tags, repo/deploy URLs, deadlines, notes |
-| GitHub | Live data from the GitHub REST API (profile, repos, languages, stars, forks, last push). No fake statistics |
-| Notes & Bookmarks | Markdown notes (safe renderer), tags, categories, pinned and favorites, searchable bookmarks |
-| Productivity | Tasks, daily goals, reminders, events, progress tracking |
-| Settings | Theme (light/dark/system), auto-lock, clipboard clearing, master password change, passkeys, encrypted backup/restore, unencrypted export, install, privacy, clear all data |
-| About | Credits, version, changelog, open-source acknowledgements |
+| **Dashboard** | See an overview, security checks, recent items, productivity activity, and quick actions. |
+| **My Identity** | Keep personal details, contact information, social links, and custom fields in one place. |
+| **Secure Vault** | Organize credentials, generate passwords, and check for weak or reused passwords. |
+| **Projects** | Track project status, technologies, links, deadlines, and notes. |
+| **GitHub** | Fetch a profile and repositories from GitHub; optionally use a session-only token for private repositories. |
+| **Notes & Bookmarks** | Write Markdown notes and organize useful links with tags, search, and favorites. |
+| **Productivity** | Keep up with tasks, goals, reminders, events, and progress. |
+| **Settings** | Adjust appearance and security, manage passkeys, and export or restore backups. |
 
-Keyboard shortcuts: `Ctrl/⌘+K` global search · `Alt+1…9` jump to module · `Alt+L` lock · `?` help.
+**Handy shortcuts:** `Ctrl` / `⌘` + `K` to search · `Alt` + `1`–`9` to navigate · `Alt` + `L` to lock · `?` for help.
 
-## Setup
+## Get started
 
-```bash
-npm install
-npm run dev        # development
-npm run build      # production build -> dist/ (single index.html + static assets)
-npm run preview    # serve the production build at http://localhost:4173
-```
+These steps run DearME on your computer for development. You'll use a **terminal** (an app for running commands) and a modern browser.
 
-Regenerate brand assets (logo → favicon.svg/ico, apple-touch-icon, 192/512 and maskable icons):
+### 1. Install the tools
+
+- Install [Node.js](https://nodejs.org/) **20.19.x or 22.12.0 and newer** and npm (included with Node.js). A current LTS release is a good choice.
+- Install [Git](https://git-scm.com/) to download the project.
+- Check that they're available by running:
 
 ```bash
-node scripts/make-icons.mjs
+node --version
+npm --version
+git --version
 ```
 
-## Deployment
+### 2. Download the project
 
-`dist/` is a fully static site. Deploy it to any HTTPS static host (Vercel, Netlify, GitHub Pages, Cloudflare Pages…). **HTTPS is required** for the service worker, installation and WebAuthn (`localhost` also works for development).
-
-Important notes:
-
-- Passkeys are bound to the hostname (`rpId`). Changing the domain means previously registered passkeys will not work (your master password still does).
-- IndexedDB data is per-origin. Moving to a new domain requires exporting an encrypted backup and restoring it there.
-- When you release a new build, bump `VERSION` in `public/sw.js`. Installed apps then show an **“Update now”** banner. (Page loads are network-first, so online users always receive the latest shell.)
-
-## PWA
-
-- `public/manifest.webmanifest` — name/short name **DearME**, standalone display, theme/background colors, 192, 512 and maskable icons, app shortcuts.
-- `public/sw.js` — hand-written service worker: precaches the app shell, network-first navigations with offline fallback, stale-while-revalidate for same-origin assets, never caches cross-origin (GitHub API) traffic, supports `SKIP_WAITING` update flow.
-- Install prompt: captured from `beforeinstallprompt` and offered in the top bar / Settings only when the browser actually supports it. Other browsers get manual instructions (iOS: Share → Add to Home Screen).
-
-## Security model
-
-**Encryption**
-
-- Master password → **PBKDF2-SHA256, 600,000 iterations, random 16-byte salt** → key-encryption key (KEK).
-- A random 256-bit **data key (DEK)** is generated at setup and wrapped (AES-256-GCM) by the KEK. Changing your master password only re-wraps the DEK.
-- Every record is encrypted with **AES-256-GCM**, a fresh random 96-bit nonce per write, and the record's `collection:id` as authenticated data (records can't be swapped between slots).
-- IndexedDB holds only ciphertext, nonces, KDF parameters and wrapped keys. Tested: no plaintext credentials appear in IndexedDB or localStorage.
-- The master password and DEK exist only in memory while unlocked. **Auto-lock** after inactivity drops the key from memory.
-- Failed unlock attempts are throttled client-side (this slows casual guessing; it cannot stop offline attacks on a stolen database — a strong master password is what protects you).
-
-**Passkeys (WebAuthn) — what is and isn't claimed**
-
-DearME has no server, so there is no remote relying party. Instead:
-
-- Challenges are generated locally with `crypto.getRandomValues`; assertions are verified locally (type, challenge, origin, `rpIdHash`, user-presence and **user-verification** flags, and the signature against the stored public key — ES256 / RS256).
-- The real protection comes from the **WebAuthn PRF extension**: the authenticator derives a secret after PIN/biometric verification, and that secret wraps the DEK. Without the authenticator the passkey copy of the DEK cannot be opened.
-- Windows Hello, Touch ID, phones and FIDO2 security keys work **only if the browser/OS/authenticator support PRF**. If not, registration is refused with a clear message; no fake dialogs are shown. Your master password always remains available.
-- This is local verification, not server-side verification; it should not be described as equivalent to a hosted WebAuthn deployment.
-
-**GitHub**
-
-- Public repositories need no token. Only your username is stored (encrypted).
-- An optional personal access token (for private repositories) is kept **in memory only**: never written to IndexedDB, localStorage or backups, and discarded on lock, disconnect or refresh. Use a fine-grained, read-only token.
-
-**Web hygiene**
-
-- Strict `Content-Security-Policy` (only `self` and `api.github.com`/GitHub avatars), `no-referrer`.
-- Markdown is rendered through React elements without raw HTML; links are restricted to `http(s)`/`mailto`, with `rel="noopener noreferrer nofollow"`. All user URLs are validated.
-- Clipboard auto-clear is best-effort (browsers may refuse background clipboard writes).
-
-**Backups**
-
-- *Export encrypted backup* downloads ciphertext plus wrapped keys. Restore replaces local data and requires the master password in effect when the backup was made.
-- *Export unencrypted data* is gated by re-entering your master password and clearly warns you.
-- If you forget the master password there is **no recovery**.
-
-**Limits**: DearME cannot protect against malware, malicious browser extensions or a compromised device while the vault is unlocked.
-
-## Project structure
-
+```bash
+git clone https://github.com/NamithRN/DearME.git
+cd DearME
 ```
-public/            manifest, service worker, icons
-scripts/           brand asset generator
-src/lib/           crypto, IndexedDB, WebAuthn, Markdown, utils
-src/context/       App (settings, toasts, PWA), Auth (vault lifecycle), Data (encrypted collections)
-src/components/    UI kit, shell/navigation/search, auth screen
-src/pages/         One file per module
+
+Already downloaded the repository? Open a terminal in its folder instead.
+
+### 3. Install dependencies and start the app
+
+```bash
+npm ci
+npm run dev
 ```
+
+Open the **local URL printed in the terminal** (usually `http://localhost:5173`). Keep the terminal running while you use the app; press `Ctrl+C` there to stop it.
+
+### 4. Create your space
+
+1. Choose a strong, memorable **master password** and confirm it. DearME has no password recovery service.
+2. Add a note, task, project, or vault entry to make the space yours.
+3. Open **Settings → Backup & restore → Export encrypted backup**. Store the downloaded file somewhere safe, separate from your browser.
+4. When you're done, lock the vault. You can configure automatic locking in **Settings → Security**.
+
+> [!TIP]
+> To move to another browser, device, or domain, export an encrypted backup first. On the destination, choose **Restore from encrypted backup** on the setup/unlock screen, then unlock with the password used when that backup was created. Restoring replaces existing DearME data at the destination.
+
+## Your data & your responsibility
+
+### The short version
+
+```text
+Your master password → unlocks a data key → decrypts your records in the browser
+                                                ↓
+                                  encrypted records in IndexedDB
+```
+
+- **No automatic sync:** each browser and website origin has its own storage. Backups are the way to transfer data.
+- **No password reset:** DearME cannot recover a forgotten master password. A previously registered compatible passkey may still unlock the vault, but changing the master password requires the current one.
+- **Backups matter:** encrypted exports contain encrypted records and wrapped keys. Old backups still need the master password that was in use when they were made. Restore overwrites existing data.
+- **Plaintext exports are different:** Settings also offers an unencrypted export after password confirmation. Anyone with that file can read its contents, so handle and delete it carefully.
+- **Know the limits:** encryption cannot protect an unlocked vault from malware, malicious browser extensions, or a compromised device. Clipboard clearing is best-effort, not guaranteed.
+
+<details>
+<summary><strong>How encryption and passkeys work</strong></summary>
+
+- The master password derives a key-encryption key using **PBKDF2-SHA256**, 600,000 iterations, and a random 16-byte salt. It wraps a randomly generated 256-bit data key; changing the password re-wraps that key.
+- Records are encrypted with **AES-256-GCM**, a fresh random 96-bit nonce per write, and `collection:id` as authenticated data. IndexedDB stores ciphertext, record metadata, and key-wrapping information; the unlocked data key is held in memory.
+- Failed password attempts are throttled in the client. This does not stop offline guessing against a stolen database, so use a strong password.
+- Optional passkeys use **WebAuthn's PRF extension** to derive a secret that wraps the data key. Passkey assertions are verified locally, not by a server. Registration requires a browser, operating system, and authenticator that support PRF; your master password remains available.
+- Passkeys are bound to the website's hostname. If you move to a new domain, use your master password to unlock the restored backup and register a new passkey.
+
+</details>
+
+### What about GitHub?
+
+Public repositories can be fetched with a username, without a token. For private repositories, you can provide an optional personal access token; use a fine-grained, read-only token. It is held in memory for the session, not saved to browser storage or backups, and is discarded on lock, disconnect, or refresh. GitHub requests require an internet connection and are subject to GitHub's API limits.
+
+## Commands at a glance
+
+| Command | What it does |
+| --- | --- |
+| `npm ci` | Install the exact dependencies from the lockfile. |
+| `npm run dev` | Start the development server. |
+| `npm run build` | Build the static production site into `dist/`. |
+| `npm run preview` | Serve the production build locally (usually at `http://localhost:4173`). |
+| `node scripts/make-icons.mjs` | Regenerate the icons in `public/`, including `favicon.ico`. |
+
+## Deploy your own
+
+1. Run `npm ci`, then `node scripts/make-icons.mjs`, then `npm run build`.
+2. Upload the contents of `dist/` to an HTTPS static host. No application server or database is required.
+3. Open your deployed URL and create your vault. HTTPS is needed for service workers, installation, and passkeys; `localhost` also works for local development.
+
+> [!NOTE]
+> `public/sw.js` precaches `favicon.ico`, but that file is not included in this checkout. Generate the icons **before building** as shown above: otherwise a host returning 404 for the missing file can cause service-worker installation to fail, preventing offline support. Development mode does not register the service worker.
+
+DearME is designed as an installable progressive web app (PWA). Its service worker caches the app shell for offline use once installed successfully; GitHub API requests are not cached. Installation availability depends on the browser. On supported browsers, use the install prompt; on iOS, use **Share → Add to Home Screen**.
+
+When publishing an update, bump `VERSION` in `public/sw.js` so installed clients can detect the new cache. Browser storage is tied to the site's origin, so export a backup before changing domains. Passkeys are tied to the hostname as described above.
+
+## Find your way around the code
+
+```text
+DearME/
+├── public/          # PWA manifest, service worker, and icons
+├── scripts/         # Icon generation
+├── src/
+│   ├── components/  # Reusable interface, navigation, and sign-in screen
+│   ├── context/     # App settings, vault lifecycle, and encrypted data
+│   ├── lib/         # Encryption, IndexedDB, WebAuthn, routing, and helpers
+│   └── pages/       # Dashboard, vault, notes, settings, and other spaces
+├── package.json     # Dependencies and commands
+└── vite.config.ts   # Build configuration
+```
+
+Built with **React**, **TypeScript**, **Vite**, **Tailwind CSS**, **Lucide**, and **Recharts**, alongside browser APIs for encryption and storage.
+
+## Troubleshooting
+
+<details>
+<summary><strong>The app won't start</strong></summary>
+
+Check your Node.js version, run `npm ci` in the project folder, then run `npm run dev`. Open the URL printed by Vite. If a port is already in use, Vite may select another one.
+
+</details>
+
+<details>
+<summary><strong>My data isn't showing up</strong></summary>
+
+Check that you're using the same browser, browser profile, device, and website origin as before. Data does not sync automatically. If you changed any of these, restore an encrypted backup. Clearing browser data can permanently remove the local copy.
+
+</details>
+
+<details>
+<summary><strong>My passkey or offline installation isn't working</strong></summary>
+
+Use HTTPS or localhost. Passkeys additionally require WebAuthn PRF support from your browser, operating system, and authenticator. For offline installation, build and deploy with all precached files present, including the generated `favicon.ico` (see [Deploy your own](#deploy-your-own)). Use your master password if passkey unlock is unavailable.
+
+</details>
+
+---
+
+<div align="center">
+
+Made by **Namith R.N.** · [Portfolio](https://namithrn.vercel.app) · [GitHub](https://github.com/NamithRN)
+
+*Everything about you. One private space.*
+
+</div>
 
 ## License
 
-© Namith R.N. Built with React, Vite, Tailwind CSS, Lucide and Recharts (see the in-app About page).
+© Namith R.N. No license file is currently included in this repository; see the in-app About page for third-party acknowledgements.
